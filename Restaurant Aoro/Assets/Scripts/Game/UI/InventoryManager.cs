@@ -28,6 +28,22 @@ public class InventoryManager : MonoBehaviour
     public bool IsInventoryOpen => controller != null && controller.IsInventoryOpen;
     public bool IsTransitioning => controller != null && controller.IsTransitioning;
 
+    private Dictionary<string, int> itemCounts = new Dictionary<string, int>();
+
+    public Dictionary<string, int> GetAllItemsAsDict()
+    {
+        return new Dictionary<string, int>(itemCounts);
+    }
+
+    public void LoadFromDict(Dictionary<string, int> saved)
+    {
+        itemCounts = saved != null
+            ? new Dictionary<string, int>(saved)
+            : new Dictionary<string, int>();
+
+        uiController.RebuildFromSaved(itemCounts);
+    }
+
     private void Awake()
     {
         if (!instance) instance = this;
@@ -68,7 +84,8 @@ public class InventoryManager : MonoBehaviour
         string key = item.ItemID;
         if (itemCounts.ContainsKey(key)) itemCounts[key]++;
         else itemCounts[key] = 1;
-        ItemCodexManager.Instance.Unlock(item.ItemID);
+        // 도감 매니저가 없는 씬(Restaurant 3 등)에서도 아이템을 받을 수 있어야 한다.
+        if (ItemCodexManager.Instance != null) ItemCodexManager.Instance.Unlock(item.ItemID);
 
         uiController.AddItemToInventory(item);
     }
