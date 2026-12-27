@@ -2972,7 +2972,7 @@ MonoBehaviour:
   - {fileID: 601170281}
   - {fileID: 518089075}
   - {fileID: 601170281}
-  _duration: 0.5
+  _duration: 0.25
   disable: {fileID: 243370162}
   cookingBar: {fileID: 1450503858}
   cookingIndicator: {fileID: 1572531885}
