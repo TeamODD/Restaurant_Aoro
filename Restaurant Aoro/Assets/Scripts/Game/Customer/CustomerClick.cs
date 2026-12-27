@@ -201,6 +201,8 @@ public class CustomerClick : MonoBehaviour
 
             if (cm != null)
             {
+                cm.ApplyResultSeatedVisual();
+
                 cm.RequestResultDialogue();
                 cm.ConfirmResultAndLeave(1.6f);
                 //cm.StartCoroutine(LeaveAfterDelay(cm, 2f));
@@ -313,14 +315,20 @@ public class CustomerClick : MonoBehaviour
                 true
             );
             UnlockAll();
-            backBtn.SlideOut(true);
+            StartCoroutine(SlideOutAfterZoomOut());
+            //backBtn.SlideOut(true);
             zoomed = false;  
         }
     }
 
     private void OnBackButtonClick()
     {
-        if (pendingRoutine != null) { StopCoroutine(pendingRoutine); pendingRoutine = null; pendingZoomIn = false; }
+        if (pendingRoutine != null)
+        {
+            StopCoroutine(pendingRoutine);
+            pendingRoutine = null;
+            pendingZoomIn = false;
+        }
 
         if (PlateManager.instance != null)
             PlateManager.instance.RemoveAllFromPlate();
@@ -337,11 +345,18 @@ public class CustomerClick : MonoBehaviour
                 arrowGroups,
                 true
             );
+
             UnlockAll();
-            backBtn.SlideOut(true);
+            StartCoroutine(SlideOutAfterZoomOut());
+            //backBtn.SlideOut(true);
             zoomed = false;
         }
-
+    }
+    private IEnumerator SlideOutAfterZoomOut()
+    {
+        yield return new WaitForSeconds(Mathf.Max(moveDuration, zoomDuration));
+        if (backBtn != null)
+            backBtn.SlideOut(true);
     }
 
     private void LockToThis()
