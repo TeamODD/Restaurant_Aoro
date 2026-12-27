@@ -10,12 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29bfb0340d1dd2d4eaf5ee4dd1cd78cc, type: 3}
-  m_Name: Rice_Common
+  m_Name: Cannedfish_Premium
   m_EditorClassIdentifier: 
-  ItemID: 5
-  ItemName: Rice
+  ItemID: 11
+  ItemName: Canned Fish
   ItemType: 0
-  ItemMainCategory: 0
-  ItemSubCategory: 3
-  ItemGrade: 0
-  ItemSprite: {fileID: -5915392730302165460, guid: 4a2baa2feaba44f5bb29004ef6193305, type: 3}
+  IngredientCategory: 4
+  DishMainCategory: 0
+  DishSubCategory: 4
+  ItemGrade: 2
+  ItemSprite: {fileID: -4816798769659960774, guid: 7b821f36952f34c4585c645faa897199, type: 3}

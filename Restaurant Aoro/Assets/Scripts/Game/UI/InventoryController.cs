@@ -4,18 +4,19 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Collections.Generic;
+using Game.UI.InventoryState;
 
-public class InventoryController : MonoBehaviour
+public class InventoryController : MonoBehaviour, IInventoryAnimationHost
 {
     public InventoryManager invmanager;
-    public bool IsInventoryOpen => isArrowCentered;
     private RectTransform[] panels;
     private Vector2 currentOffset;
     private RectTransform rightArrow { get; set; }
     private Vector2 rightArrowInitialPos;
-    private bool isArrowCentered = false;
 
+    private InventoryStateMachine stateMachine;
     private Coroutine moveCoroutine;
+    private Coroutine arrowMoveCoroutine;
     private Coroutine focusRoutine;
     private Vector3 originalCamPos;
 
@@ -23,14 +24,36 @@ public class InventoryController : MonoBehaviour
 
     public Vector2 BaseOffset { get; private set; }
     public Vector2 CurrentOffset => currentOffset;
-    public bool IsAnimating { get; private set; }
 
-    public void SetIsAnimating(bool value) => IsAnimating = value;
+    public IInventoryState CurrentState => EnsureStateMachine().CurrentState;
+    public InventoryStateType StateType => CurrentState.StateType;
+    public bool IsInventoryOpen => CurrentState.IsOpen;
+    public bool IsTransitioning => CurrentState.IsTransitioning;
+    public bool CanMoveCamera => CurrentState.CanMoveCamera;
+
+    public event Action<IInventoryState, IInventoryState> OnStateChanged
+    {
+        add => EnsureStateMachine().OnStateChanged += value;
+        remove => EnsureStateMachine().OnStateChanged -= value;
+    }
 
     private static event Action OffServeBtn;
 
+    private void Awake()
+    {
+        EnsureStateMachine();
+    }
+
+    private InventoryStateMachine EnsureStateMachine()
+    {
+        if (stateMachine == null)
+            stateMachine = new InventoryStateMachine(this);
+        return stateMachine;
+    }
+
     public void Initialize(RectTransform[] panelRects, Vector2 positionOffset)
     {
+        EnsureStateMachine();
         panels = panelRects;
         currentOffset = positionOffset;
         BaseOffset = positionOffset;
@@ -40,8 +63,6 @@ public class InventoryController : MonoBehaviour
     public static void RemoveOffServeListener(Action lister) => OffServeBtn -= lister;
     public static void InvokeServe() => OffServeBtn?.Invoke();
 
-    public bool GetArrowCentered() => isArrowCentered;
-
     public void SetRightArrow(RectTransform arrow)
     {
         rightArrow = arrow;
@@ -50,68 +71,102 @@ public class InventoryController : MonoBehaviour
 
     public Vector2 GetRightArrowInitialPos() => rightArrowInitialPos;
 
-    public void AnimateToOffset(Vector2 newOffset, float duration)
+    public void ToggleInventory(Vector2 openOffset, float duration)
+    {
+        EnsureStateMachine().Toggle(openOffset, duration);
+    }
+
+    public void OpenInventory(Vector2 openOffset, float duration, Action onComplete = null)
+    {
+        EnsureStateMachine().Open(openOffset, duration, onComplete);
+    }
+
+    public void CloseInventory(float duration, Action onComplete = null)
+    {
+        EnsureStateMachine().Close(duration, onComplete);
+    }
+
+    public void StartOpenAnimation(Vector2 openOffset, float duration, Action onComplete)
+    {
+        StartPanelMove(openOffset, duration, onComplete);
+
+        if (rightArrow != null)
+        {
+            float offsetX = openOffset.x - BaseOffset.x;
+            Vector2 targetArrowPos = rightArrowInitialPos + new Vector2(offsetX, 0f);
+            StartArrowMove(targetArrowPos, duration);
+        }
+    }
+
+    public void StartCloseAnimation(float duration, Action onComplete)
+    {
+        StartPanelMove(BaseOffset, duration, onComplete);
+
+        if (rightArrow != null)
+            StartArrowMove(rightArrowInitialPos, duration);
+    }
+
+    private void StartPanelMove(Vector2 newOffset, float duration, Action onComplete)
     {
         currentOffset = newOffset;
 
         if (moveCoroutine != null)
             StopCoroutine(moveCoroutine);
 
-        moveCoroutine = StartCoroutine(AnimateMove(newOffset, duration));
+        moveCoroutine = StartCoroutine(AnimateMove(newOffset, duration, onComplete));
     }
 
-    private IEnumerator AnimateMove(Vector2 targetPos, float duration)
+    private void StartArrowMove(Vector2 targetPos, float duration)
     {
-        IsAnimating = true;
+        if (arrowMoveCoroutine != null)
+            StopCoroutine(arrowMoveCoroutine);
 
-        Vector2[] startPositions = new Vector2[panels.Length];
-        for (int i = 0; i < panels.Length; i++)
-            startPositions[i] = panels[i].anchoredPosition;
-
-        float t = 0f;
-
-        while (t < 1f)
-        {
-            t += Time.deltaTime / duration;
-            for (int i = 0; i < panels.Length; i++)
-                panels[i].anchoredPosition = Vector2.Lerp(startPositions[i], targetPos, t);
-            yield return null;
-        }
-
-        for (int i = 0; i < panels.Length; i++)
-            panels[i].anchoredPosition = targetPos;
-
-        IsAnimating = false;
+        arrowMoveCoroutine = StartCoroutine(MoveArrowToUIPosition(rightArrow, targetPos, duration));
     }
 
-    public void MovePanelToCenter(Vector2 centerOffset, float duration)
+    private IEnumerator AnimateMove(Vector2 targetPos, float duration, Action onComplete)
     {
-        if (!isArrowCentered)
+        if (panels != null && panels.Length > 0)
         {
-            AnimateToOffset(centerOffset, duration);
-
-            if (rightArrow != null)
+            if (duration <= 0f)
             {
-                float offsetX = centerOffset.x - BaseOffset.x;
-                Vector2 newArrowPos = rightArrow.anchoredPosition + new Vector2(offsetX, 0);
-                StartCoroutine(MoveArrowToUIPosition(rightArrow, newArrowPos, duration));
+                for (int i = 0; i < panels.Length; i++)
+                    panels[i].anchoredPosition = targetPos;
             }
+            else
+            {
+                Vector2[] startPositions = new Vector2[panels.Length];
+                for (int i = 0; i < panels.Length; i++)
+                    startPositions[i] = panels[i].anchoredPosition;
 
-            isArrowCentered = true;
+                float t = 0f;
+                while (t < 1f)
+                {
+                    t += Time.deltaTime / duration;
+                    for (int i = 0; i < panels.Length; i++)
+                        panels[i].anchoredPosition = Vector2.Lerp(startPositions[i], targetPos, t);
+                    yield return null;
+                }
+
+                for (int i = 0; i < panels.Length; i++)
+                    panels[i].anchoredPosition = targetPos;
+            }
         }
-        else
-        {
-            AnimateToOffset(BaseOffset, duration);
 
-            if (rightArrow != null)
-                StartCoroutine(MoveArrowToUIPosition(rightArrow, rightArrowInitialPos, duration));
-
-            isArrowCentered = false;
-        }
+        moveCoroutine = null;
+        EnsureStateMachine().NotifyAnimationCompleted();
+        onComplete?.Invoke();
     }
 
     private IEnumerator MoveArrowToUIPosition(RectTransform arrow, Vector2 targetPos, float duration)
     {
+        if (duration <= 0f)
+        {
+            arrow.anchoredPosition = targetPos;
+            arrowMoveCoroutine = null;
+            yield break;
+        }
+
         Vector2 startPos = arrow.anchoredPosition;
         float t = 0f;
 
@@ -123,18 +178,19 @@ public class InventoryController : MonoBehaviour
         }
 
         arrow.anchoredPosition = targetPos;
+        arrowMoveCoroutine = null;
     }
     public void ZoomAndFrameTargetLeftCenter(
         Camera cam,
-        Transform target,                 // Å¬¸¯ÇÑ Customer transform
+        Transform target,                 // í´ë¦­í•œ Customer transform
         float targetZoom,                 // orthographicSize or FOV
-        float duration,                   // Ä«¸Ş¶ó ÆÒ+ÁÜ ½Ã°£
-        Vector2 centerOffset,             // ÀÎº¥Åä¸® Áß¾Ó À§Ä¡(anchoredPosition)
-        float moveDuration,               // ÀÎº¥Åä¸® ÀÌµ¿ ½Ã°£
-        CanvasGroup[] arrowGroups = null, // È­»ìÇ¥ CanvasGroups
-        bool deactivateArrows = true,     // È­»ìÇ¥ ºñÈ°¼ºÈ­ ¿©ºÎ
-        float viewportX = 0.2f,           // È­¸é ¿ŞÂÊ ºñÀ² (0=ÁÂ,1=¿ì)
-        float viewportY = 0.5f            // È­¸é Áß¾Ó (0=ÇÏ,1=»ó)
+        float duration,                   // ì¹´ë©”ë¼ íŒ¬+ì¤Œ ì‹œê°„
+        Vector2 centerOffset,             // ì¸ë²¤í† ë¦¬ ì¤‘ì•™ ìœ„ì¹˜(anchoredPosition)
+        float moveDuration,               // ì¸ë²¤í† ë¦¬ ì´ë™ ì‹œê°„
+        CanvasGroup[] arrowGroups = null, // í™”ì‚´í‘œ CanvasGroups
+        bool deactivateArrows = true,     // í™”ì‚´í‘œ ë¹„í™œì„±í™” ì—¬ë¶€
+        float viewportX = 0.2f,           // í™”ë©´ ì™¼ìª½ ë¹„ìœ¨ (0=ì¢Œ,1=ìš°)
+        float viewportY = 0.5f            // í™”ë©´ ì¤‘ì•™ (0=í•˜,1=ìƒ)
     )
     {
         if (focusRoutine != null) StopCoroutine(focusRoutine);
@@ -157,7 +213,7 @@ public class InventoryController : MonoBehaviour
         float viewportY
     )
     {
-        // 1) È­»ìÇ¥ ÆäÀÌµå¾Æ¿ô & ºñÈ°¼ºÈ­
+        // 1) í™”ì‚´í‘œ í˜ì´ë“œì•„ì›ƒ & ë¹„í™œì„±í™”
         if (arrowGroups != null)
         {
             _lastOpaqueArrows = new HashSet<CanvasGroup>(
@@ -170,14 +226,14 @@ public class InventoryController : MonoBehaviour
                 StartCoroutine(DeactivateAfterDelay(arrowGroups, 0.3f));
         }
 
-        // 2) ÀÎº¥Åä¸® Áß¾Ó ÀÌµ¿
-        MovePanelToCenter(centerOffset, moveDuration);
+        // 2) ì¸ë²¤í† ë¦¬ ì¤‘ì•™ ì´ë™
+        OpenInventory(centerOffset, moveDuration);
 
-        // 3) Ä«¸Ş¶ó ÆÒ + ÁÜ (Å¸±êÀ» ºäÆ÷Æ® ÁÂÇ¥ (viewportX, viewportY)¿¡ ¿Àµµ·Ï)
+        // 3) ì¹´ë©”ë¼ íŒ¬ + ì¤Œ (íƒ€ê¹ƒì„ ë·°í¬íŠ¸ ì¢Œí‘œ (viewportX, viewportY)ì— ì˜¤ë„ë¡)
         if (cam != null && target != null)
             yield return StartCoroutine(PanAndZoomCameraToViewport(cam, target.position, targetZoom, duration, viewportX, viewportY));
 
-        while (IsAnimating)
+        while (IsTransitioning)
             yield return null;
 
     }
@@ -191,19 +247,19 @@ public class InventoryController : MonoBehaviour
         float viewportY
     )
     {
-        // ÇöÀç Ä«¸Ş¶ó-Å¸±ê °Å¸® °è»ê (¿ø±Ù/Á÷±³ ¸ğµÎ È£È¯)
+        // í˜„ì¬ ì¹´ë©”ë¼-íƒ€ê¹ƒ ê±°ë¦¬ ê³„ì‚° (ì›ê·¼/ì§êµ ëª¨ë‘ í˜¸í™˜)
         float distance;
         {
             var camSpace = cam.worldToCameraMatrix.MultiplyPoint3x4(worldTarget);
             distance = Mathf.Abs(camSpace.z);
-            if (distance < 0.001f) distance = 0.001f; // ¾ÈÀü»§
+            if (distance < 0.001f) distance = 0.001f; // ì•ˆì „ë¹µ
         }
 
-        // Å¸±êÀÌ viewportX, viewportY¿¡ ¿Àµµ·Ï ÇÊ¿äÇÑ "Ä«¸Ş¶ó ¸ñÇ¥ À§Ä¡" °è»ê
+        // íƒ€ê¹ƒì´ viewportX, viewportYì— ì˜¤ë„ë¡ í•„ìš”í•œ "ì¹´ë©”ë¼ ëª©í‘œ ìœ„ì¹˜" ê³„ì‚°
         Vector3 desiredWorldAtViewport = cam.ViewportToWorldPoint(new Vector3(viewportX, viewportY, distance));
         Vector3 camTargetPos = cam.transform.position + (worldTarget - desiredWorldAtViewport);
 
-        // ½ÃÀÛ »óÅÂ
+        // ì‹œì‘ ìƒíƒœ
         Vector3 startPos = cam.transform.position;
         float startZoom = cam.orthographic ? cam.orthographicSize : cam.fieldOfView;
 
@@ -283,10 +339,10 @@ public class InventoryController : MonoBehaviour
         bool activateArrows
     )
     {
-        // 1) ÆĞ³Î ¿øÀ§Ä¡ º¹±Í
-        MovePanelToCenter(BaseOffset, moveDuration);
+        // 1) íŒ¨ë„ ì›ìœ„ì¹˜ ë³µê·€
+        CloseInventory(moveDuration);
 
-        // 2) Ä«¸Ş¶ó À§Ä¡/ÁÜ º¹±Í
+        // 2) ì¹´ë©”ë¼ ìœ„ì¹˜/ì¤Œ ë³µê·€
         if (cam != null)
         {
             Vector3 startPos = cam.transform.position;
@@ -311,7 +367,10 @@ public class InventoryController : MonoBehaviour
             else cam.fieldOfView = originalZoom;
         }
 
-        // 3) È­»ìÇ¥ º¹±Í
+        while (IsTransitioning)
+            yield return null;
+
+        // 3) í™”ì‚´í‘œ ë³µê·€
         if (arrowGroups != null && activateArrows)
         {
             foreach (var cg in arrowGroups)

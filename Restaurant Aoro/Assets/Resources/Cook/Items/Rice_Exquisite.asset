@@ -10,12 +10,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29bfb0340d1dd2d4eaf5ee4dd1cd78cc, type: 3}
-  m_Name: Rice_Fine
+  m_Name: Rice_Exquisite
   m_EditorClassIdentifier: 
-  ItemID: 6
+  ItemID: 7
   ItemName: Rice
   ItemType: 0
-  ItemMainCategory: 0
-  ItemSubCategory: 3
-  ItemGrade: 1
+  IngredientCategory: 0
+  DishMainCategory: 0
+  DishSubCategory: 4
+  ItemGrade: 3
+  Foodtaste: 0
   ItemSprite: {fileID: 4602606112931965443, guid: bad46dd260ede4a50b0509512f0cb07e, type: 3}

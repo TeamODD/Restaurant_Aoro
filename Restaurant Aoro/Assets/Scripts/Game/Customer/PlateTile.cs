@@ -1,3 +1,4 @@
+using Game.UI;
 using UnityEngine;
 using System;
 
@@ -98,6 +99,7 @@ public class PlateTile : MonoBehaviour
 
     private void OnMouseDown()
     {
+        if (UIInputBlocker.IsPointerOverBlockingUI()) return;
         if (!interactable) return;
 
         if (item) RemoveItem();

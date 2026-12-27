@@ -10,12 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29bfb0340d1dd2d4eaf5ee4dd1cd78cc, type: 3}
-  m_Name: Fish_Premium
+  m_Name: Cannedfish_Common
   m_EditorClassIdentifier: 
-  ItemID: 12
-  ItemName: Fish
+  ItemID: 10
+  ItemName: Canned Fish
   ItemType: 0
-  ItemMainCategory: 4
-  ItemSubCategory: 2
-  ItemGrade: 2
-  ItemSprite: {fileID: -7998914879539037203, guid: f23271acfa98441e19701418a564961c, type: 3}
+  IngredientCategory: 4
+  DishMainCategory: 0
+  DishSubCategory: 4
+  ItemGrade: 0
+  ItemSprite: {fileID: 3887119476849654520, guid: 76f62c03bf1fa4e5bb9d56abcfb8e730, type: 3}

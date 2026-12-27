@@ -10,12 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29bfb0340d1dd2d4eaf5ee4dd1cd78cc, type: 3}
-  m_Name: Clam_Premium
+  m_Name: Rice_Common
   m_EditorClassIdentifier: 
-  ItemID: 8
-  ItemName: Clam
+  ItemID: 5
+  ItemName: Rice
   ItemType: 0
-  ItemMainCategory: 4
-  ItemSubCategory: 2
-  ItemGrade: 2
-  ItemSprite: {fileID: 964365941278430979, guid: 8eaa35e542a1d461f93021fb19cf65bb, type: 3}
+  IngredientCategory: 0
+  DishMainCategory: 0
+  DishSubCategory: 4
+  ItemGrade: 0
+  ItemSprite: {fileID: -5915392730302165460, guid: 4a2baa2feaba44f5bb29004ef6193305, type: 3}

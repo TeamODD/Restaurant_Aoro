@@ -10,12 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29bfb0340d1dd2d4eaf5ee4dd1cd78cc, type: 3}
-  m_Name: Clam_Common
+  m_Name: Fish_Premium
   m_EditorClassIdentifier: 
-  ItemID: 14
-  ItemName: Clam
+  ItemID: 12
+  ItemName: Fish
   ItemType: 0
-  ItemMainCategory: 4
-  ItemSubCategory: 2
-  ItemGrade: 0
-  ItemSprite: {fileID: 964365941278430979, guid: 8eaa35e542a1d461f93021fb19cf65bb, type: 3}
+  IngredientCategory: 4
+  DishMainCategory: 0
+  DishSubCategory: 4
+  ItemGrade: 2
+  ItemSprite: {fileID: -7998914879539037203, guid: f23271acfa98441e19701418a564961c, type: 3}

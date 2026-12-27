@@ -1,4 +1,6 @@
+using System;
 using Game.UI;
+using Game.UI.InventoryState;
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
@@ -22,21 +24,9 @@ public class InventoryManager : MonoBehaviour
     public Vector2 offset = new Vector2(1065f, 0f); //10.65f, 0f
     public Vector2 offsetCenter = new Vector2(545f, 0f); //5.45f, 0f
 
-    public bool isCentered = false;
-    private Dictionary<string, int> itemCounts = new Dictionary<string, int>();
-
-    public Dictionary<string, int> GetAllItemsAsDict()
-    {
-        return new Dictionary<string, int>(itemCounts);
-    }
-    public void LoadFromDict(Dictionary<string, int> saved)
-    {
-        itemCounts = saved != null
-            ? new Dictionary<string, int>(saved)
-            : new Dictionary<string, int>();
-
-        uiController.RebuildFromSaved(itemCounts);
-    }
+    public InventoryPanelMode CurrentPanelMode { get; private set; } = InventoryPanelMode.Default;
+    public bool IsInventoryOpen => controller != null && controller.IsInventoryOpen;
+    public bool IsTransitioning => controller != null && controller.IsTransitioning;
 
     private void Awake()
     {
@@ -85,39 +75,47 @@ public class InventoryManager : MonoBehaviour
 
     public void OnClickToggleInventoryPosition()
     {
-        var centered = controller.IsInventoryOpen;
+        controller.ToggleInventory(offsetCenter, 0.2f);
+    }
 
-        if (centered)
-        {
-            controller.MovePanelToCenter(offset, 0.2f);
-            isCentered = false;
-        }
-        else
-        {
-            controller.MovePanelToCenter(offsetCenter, 0.2f);
-            isCentered = true;
-        }
+    public void OpenInventory(Action onComplete = null)
+    {
+        controller.OpenInventory(offsetCenter, 0.2f, onComplete);
+    }
+
+    public void OpenForCooking(Action onComplete = null)
+    {
+        ChangeToIngredientInventory();
+        controller.OpenInventory(offsetCenter, 0.2f, onComplete);
+    }
+
+    public void CloseInventory(Action onComplete = null)
+    {
+        controller.CloseInventory(0.2f, onComplete);
     }
 
     public void ChangeToInventory()
     {
-        panelObjects[0].SetActive(true);
-        panelObjects[1].SetActive(false);
-        panelObjects[2].SetActive(false);
+        SetPanelMode(InventoryPanelMode.Default);
     }
 
     public void ChangeToFoodInventory()
     {
-        panelObjects[0].SetActive(false);
-        panelObjects[1].SetActive(false);
-        panelObjects[2].SetActive(true);
+        SetPanelMode(InventoryPanelMode.Food);
     }
 
     public void ChangeToIngredientInventory()
     {
-        panelObjects[0].SetActive(false);
-        panelObjects[1].SetActive(true);
-        panelObjects[2].SetActive(false);
+        SetPanelMode(InventoryPanelMode.Ingredient);
+    }
+
+    private void SetPanelMode(InventoryPanelMode mode)
+    {
+        CurrentPanelMode = mode;
+
+        panelObjects[0].SetActive(mode == InventoryPanelMode.Default);
+        panelObjects[1].SetActive(mode == InventoryPanelMode.Ingredient);
+        panelObjects[2].SetActive(mode == InventoryPanelMode.Food);
     }
 
     public void EnableDrag()
