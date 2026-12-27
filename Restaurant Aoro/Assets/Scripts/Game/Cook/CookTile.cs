@@ -1,3 +1,4 @@
+using Game.UI;
 using UnityEngine;
 
 namespace Game.Cook
@@ -35,6 +36,7 @@ namespace Game.Cook
 
         private void OnMouseEnter()
         {
+            if (UIInputBlocker.IsPointerOverBlockingUI()) return;
             if (item == null) return;
             
             deleteButton.SetActive(true);
@@ -47,6 +49,8 @@ namespace Game.Cook
         
         private void OnMouseDown()
         {
+            if (UIInputBlocker.IsPointerOverBlockingUI()) return;
+
             if (item)
             {
                 RemoveItem();

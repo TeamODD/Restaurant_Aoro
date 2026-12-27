@@ -19,4 +19,5 @@ MonoBehaviour:
   DishMainCategory: 0
   DishSubCategory: 4
   ItemGrade: 3
+  Foodtaste: 0
   ItemSprite: {fileID: 4602606112931965443, guid: bad46dd260ede4a50b0509512f0cb07e, type: 3}

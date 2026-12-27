@@ -1,10 +1,12 @@
+using System;
 using System.Collections;
+using Game.Cook.States;
 using Game.UI;
 using UnityEngine;
 
 namespace Game.Cook
 {
-    public class CookMenuBtn : SlidingController
+    public class CookMenuBtn : SlidingController, ICookStationHost
     {
         [SerializeField] private DisableOtherObjects disable;
         [SerializeField] private Transform cookingBar;
@@ -12,8 +14,29 @@ namespace Game.Cook
         [SerializeField] private Sprite cookingSprite, notCookingSprite;
         private Vector3 barOrgScale;
         public Transform backgroundPosition;
-        private bool cooking, cookFinish;
+        private CookStationStateMachine stateMachine;
         private SpriteRenderer sr;
+
+        public ICookStationState CurrentState => EnsureStateMachine().CurrentState;
+        public CookStationStateType StateType => CurrentState.StateType;
+
+        public event Action<ICookStationState, ICookStationState> OnStateChanged
+        {
+            add => EnsureStateMachine().OnStateChanged += value;
+            remove => EnsureStateMachine().OnStateChanged -= value;
+        }
+
+        private void Awake()
+        {
+            EnsureStateMachine();
+        }
+
+        private CookStationStateMachine EnsureStateMachine()
+        {
+            if (stateMachine == null)
+                stateMachine = new CookStationStateMachine(this);
+            return stateMachine;
+        }
 
         private void Start()
         {
@@ -30,7 +53,11 @@ namespace Game.Cook
 
         public void EndCook()
         {
-            cookFinish = false;
+            EnsureStateMachine().ResetStation();
+        }
+
+        public void ResetToIdleVisuals()
+        {
             sr.sprite = notCookingSprite;
             cookingBar.gameObject.SetActive(false);
             cookingIndicator.gameObject.SetActive(false);
@@ -38,7 +65,11 @@ namespace Game.Cook
 
         public void StartCookingBar(float cookingTime)
         {
-            cooking = true;
+            EnsureStateMachine().StartCooking(cookingTime);
+        }
+
+        public void ApplyCookingVisuals(float cookingTime)
+        {
             PrepareCook();
             cookingBar.gameObject.SetActive(true);
             cookingIndicator.gameObject.SetActive(true);
@@ -52,7 +83,7 @@ namespace Game.Cook
         {
             var sr = GetComponent<SpriteRenderer>();
 
-            while (cooking)
+            while (EnsureStateMachine().CurrentState.IsCooking)
             {
                 obj.GetComponent<SpriteRenderer>().color = sr.color;
                 yield return null;
@@ -73,23 +104,23 @@ namespace Game.Cook
 
         private void FinishCook()
         {
-            //EndCook();
+            EnsureStateMachine().CompleteCooking();
+        }
+
+        public void ApplyCompletedVisuals()
+        {
             cookingIndicator.SetBool("Cooking!", false);
-            //cookingBar.gameObject.SetActive(false);
-            cooking = false;
-            cookFinish = true;
         }
 
         private void OnMouseDown()
         {
-            if (cooking) return;
-            
-            if (cookFinish)
-            {
-                EndCook();
-                return;
-            }
+            if (UIInputBlocker.IsPointerOverBlockingUI()) return;
 
+            EnsureStateMachine().HandleClick();
+        }
+
+        public void BeginPrepareFromClick()
+        {
             var con = CookManager.instance.PrepareBackground(this);
             if (con) SlideIn(true, () => StartCoroutine(SlideHelper()));
         }
