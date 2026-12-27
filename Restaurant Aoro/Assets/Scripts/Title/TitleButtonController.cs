@@ -8,7 +8,9 @@ public class TitleButtonController : MonoBehaviour
         SaveManager.Instance.currentSaveFileName = SaveManager.Instance.CreateNewSaveFileName();
         SaveManager.Instance.CreateNewSave();
 
-        SceneManager.LoadScene("TMPGame");
+        GameManager.Instance.LoadGameData();
+
+        SceneManager.LoadScene("Map");
     }
 
     public void OnLoadButtonClicked()

@@ -81,13 +81,14 @@ public class InventoryManager : MonoBehaviour
     public void AddItem(Item item)
     {
         if (item == null) return;
+
         string key = item.ItemID;
         if (itemCounts.ContainsKey(key)) itemCounts[key]++;
         else itemCounts[key] = 1;
         // 도감 매니저가 없는 씬(Restaurant 3 등)에서도 아이템을 받을 수 있어야 한다.
         if (ItemCodexManager.Instance != null) ItemCodexManager.Instance.Unlock(item.ItemID);
 
-        uiController.AddItemToInventory(item);
+        uiController.AddItemToInventory(item, itemCounts[key]);
     }
 
     public void OnClickToggleInventoryPosition()
@@ -109,6 +110,11 @@ public class InventoryManager : MonoBehaviour
     public void CloseInventory(Action onComplete = null)
     {
         controller.CloseInventory(0.2f, onComplete);
+    }
+
+    public void OnClickCloseInventoryPosition()
+    {
+        CloseInventory();
     }
 
     public void ChangeToInventory()
@@ -189,5 +195,39 @@ public class InventoryManager : MonoBehaviour
         {
             panel.isDraggable = false;
         }
+    }
+    public bool ConsumeItem(Item item)
+    {
+        if (item == null)
+            return false;
+
+        string itemId = item.ItemID;
+
+        if (!itemCounts.TryGetValue(itemId, out int currentCount))
+            return false;
+
+        if (currentCount <= 0)
+            return false;
+
+        currentCount--;
+
+        if (currentCount <= 0)
+            itemCounts.Remove(itemId);
+        else
+            itemCounts[itemId] = currentCount;
+
+        uiController.UpdateItemQuantity(item, currentCount);
+
+        return true;
+    }
+
+    public int GetItemCount(string itemId)
+    {
+        if (string.IsNullOrEmpty(itemId))
+            return 0;
+
+        return itemCounts.TryGetValue(itemId, out int count)
+            ? count
+            : 0;
     }
 }

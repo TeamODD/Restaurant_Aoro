@@ -8,6 +8,7 @@ namespace Game.Cook
 {
     public class CookMenuBtn : SlidingController, ICookStationHost
     {
+        public bool IsAvailable => StateType == CookStationStateType.Idle;
         [SerializeField] private DisableOtherObjects disable;
         [SerializeField] private Transform cookingBar;
         [SerializeField] private Animator cookingIndicator;
@@ -115,6 +116,12 @@ namespace Game.Cook
         private void OnMouseDown()
         {
             if (UIInputBlocker.IsPointerOverBlockingUI()) return;
+
+            if (CookManager.instance.IsRecipeMode)
+            {
+                CookManager.instance.SelectRecipeCookSlot(this);
+                return;
+            }
 
             EnsureStateMachine().HandleClick();
         }

@@ -8,16 +8,17 @@ public class SaveDataSlot : MonoBehaviour
     public TextMeshProUGUI fileNameText;
     public Button deleteButton;
     public Button clickButton;
-
+    [SerializeField] private LoadGameUIController loadGameUI;
     private string fileName;
 
-    public void Initialize(string name)
+    public void Initialize(string name, LoadGameUIController controller)
     {
         fileName = name;
         fileNameText.text = name;
+        loadGameUI = controller;
 
         deleteButton.onClick.AddListener(DeleteThisSave);
-        clickButton.onClick.RemoveAllListeners(); // 중복 방지
+        clickButton.onClick.RemoveAllListeners();
         clickButton.onClick.AddListener(OnClickSlot);
     }
 
@@ -28,15 +29,19 @@ public class SaveDataSlot : MonoBehaviour
         if (File.Exists(path))
         {
             File.Delete(path);
-            Debug.Log($"[Delete] {fileName} 삭제됨");
+            Debug.Log($"[Delete] {fileName}");
         }
 
-        Destroy(gameObject); // 프리팹 삭제
+        Destroy(gameObject);
     }
 
     private void OnClickSlot()
     {
         SaveManager.Instance.currentSaveFileName = fileName;
-        UnityEngine.SceneManagement.SceneManager.LoadScene("TMPGame");
+
+        if (!GameManager.Instance.LoadGameData())
+            return;
+
+        loadGameUI.SelectSlot(gameObject);
     }
 }

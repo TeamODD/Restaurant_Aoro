@@ -9,25 +9,73 @@ public class GameManager : MonoBehaviour
     public static GameManager Instance;
 
     [Header("Runtime State")]
-    public int money;
-    public int reputationCustomer;
-    public int reputationYoukai;
-    public int hour, minute;
+    [SerializeField] private int money;
+    [SerializeField] private int reputationCustomer;
+    [SerializeField] private int reputationYoukai;
+    [SerializeField] private int fatigue;
+    [SerializeField] private int hour;
+    [SerializeField] private int minute;
 
-    public int year, month, day;
-    public Dictionary<string, bool> triggers = new();
-    public Dictionary<string, int> itemInventory = new();
+    [SerializeField] private int year;
+    [SerializeField] private int month;
+    [SerializeField] private int day;
 
-    public float bgmVolume;
-    public float seVolume;
+    private Dictionary<string, bool> triggers = new();
+    private Dictionary<string, int> itemInventory = new();
+    private Dictionary<string, CustomerCodexEntry> customerCodex = new();
+    private Dictionary<string, ItemCodexEntry> itemCodex = new();
+    private Dictionary<string, RecipeCodexEntry> recipeCodex = new();
+
+    [SerializeField] private float bgmVolume;
+    [SerializeField] private float seVolume;
+
+    public int Money => money;
+    public int ReputationCustomer => reputationCustomer;
+    public int ReputationYoukai => reputationYoukai;
+    public int Fatigue => fatigue;
+
+    public int Hour => hour;
+    public int Minute => minute;
+
+    public int Year => year;
+    public int Month => month;
+    public int Day => day;
+
+    private GameData loadedData;
 
     void Awake()
     {
-        if (Instance == null) { Instance = this; DontDestroyOnLoad(gameObject); }
+        if (Instance == null)
+        {
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
         else Destroy(gameObject);
     }
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+    }
 
-    // ¿˙¿Â πˆ∆∞/¿⁄µø¿˙¿Â Ω√ »£√‚
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name == "Map")
+        {
+            ApplyRuntimeToMapScene();
+            Debug.Log("[GameManager] Runtime State ‚Üí Map Ï†ÅÏö© ÏôÑÎ£å");
+        }
+        else if (scene.name == "Restaurant 1")
+        {
+            ApplyRuntimeToRestaurantScene();
+            Debug.Log("[GameManager] Runtime State ‚Üí Restaurant Ï†ÅÏö© ÏôÑÎ£å");
+        }
+    }
+
     public void SaveGame()
     {
         CaptureFromScene();
@@ -38,6 +86,7 @@ public class GameManager : MonoBehaviour
             money = money,
             reputationCustomer = reputationCustomer,
             reputationYoukai = reputationYoukai,
+            fatigue = fatigue,
             hour = hour,
             minute = minute,
             year = year,
@@ -50,100 +99,212 @@ public class GameManager : MonoBehaviour
         };
         data.customerCodex = CustomerCodexManager.Instance.GetAll();
         data.itemCodex = ItemCodexManager.Instance.GetAll();
+        data.recipeCodex = RecipeCodexManager.Instance.GetAll();
 
         string json = JsonConvert.SerializeObject(data, Newtonsoft.Json.Formatting.Indented);
         File.WriteAllText(path, json);
-        Debug.Log($"[Save] ¿˙¿Âµ : {path}");
+        Debug.Log($"[Save]: {path}");
     }
 
-    public void LoadGame()
+    public bool LoadGameData()
     {
-        string path = SaveManager.Instance.GetFullPath(SaveManager.Instance.currentSaveFileName);
+        string path = SaveManager.Instance.GetFullPath(
+            SaveManager.Instance.currentSaveFileName
+        );
+
         if (!File.Exists(path))
         {
-            Debug.LogWarning("[Load] ºº¿Ã∫Í ∆ƒ¿œ¿Ã æ¯Ω¿¥œ¥Ÿ.");
-            return;
+            Debug.LogWarning("[Load] ÏÑ∏Ïù¥Î∏å ÌååÏùºÏù¥ ÏóÜÏäµÎãàÎã§.");
+            return false;
         }
 
         string json = File.ReadAllText(path);
-        GameData data = JsonConvert.DeserializeObject<GameData>(json);
 
-        money = data.money;
-        reputationCustomer = data.reputationCustomer;
-        reputationYoukai = data.reputationYoukai;
-        hour = data.hour;
-        minute = data.minute;
+        loadedData = JsonConvert.DeserializeObject<GameData>(json);
 
-        year = data.year; month = data.month; day = data.day;
-        bgmVolume = data.bgmVolume; seVolume = data.seVolume;
-        triggers = data.triggers ?? new();
-        itemInventory = data.itemInventory ?? new();
+        if (loadedData == null)
+        {
+            Debug.LogWarning("[Load] ÏÑ∏Ïù¥Î∏å Îç∞Ïù¥ÌÑ∞Î•º ÏùΩÏßÄ Î™ªÌñàÏäµÎãàÎã§.");
+            return false;
+        }
 
-        CustomerCodexManager.Instance.LoadFrom(data.customerCodex);
-        data.customerCodex ??= new Dictionary<string, CustomerCodexEntry>();
-        ItemCodexManager.Instance.LoadFrom(data.itemCodex);
-        data.itemCodex ??= new Dictionary<string, ItemCodexEntry>();
+        loadedData.triggers ??= new Dictionary<string, bool>();
+        loadedData.itemInventory ??= new Dictionary<string, int>();
+        loadedData.customerCodex ??= new Dictionary<string, CustomerCodexEntry>();
+        loadedData.itemCodex ??= new Dictionary<string, ItemCodexEntry>();
+        loadedData.recipeCodex ??= new Dictionary<string, RecipeCodexEntry>();
 
-        ApplyToScene(data);
+        money = loadedData.money;
 
-        Debug.Log("[Load] ∑ŒµÂ øœ∑·");
+        reputationCustomer = loadedData.reputationCustomer;
+        reputationYoukai = loadedData.reputationYoukai;
+        fatigue = loadedData.fatigue;
+
+        hour = loadedData.hour;
+        minute = loadedData.minute;
+
+        year = loadedData.year;
+        month = loadedData.month;
+        day = loadedData.day;
+
+        bgmVolume = loadedData.bgmVolume;
+        seVolume = loadedData.seVolume;
+
+        triggers = new Dictionary<string, bool>(loadedData.triggers);
+        itemInventory = new Dictionary<string, int>(loadedData.itemInventory);
+
+        customerCodex = new Dictionary<string, CustomerCodexEntry>(loadedData.customerCodex);
+        itemCodex = new Dictionary<string, ItemCodexEntry>(loadedData.itemCodex);
+        recipeCodex = new Dictionary<string, RecipeCodexEntry>(loadedData.recipeCodex);
+        Debug.Log("[Load] Îç∞Ïù¥ÌÑ∞ Î°úÎìú ÏôÑÎ£å");
+
+        return true;
     }
 
     private void CaptureFromScene()
     {
-        // µ∑
+        // Îèà
         var rm = FindObjectOfType<RestaurantManager>();
+
         if (rm != null)
         {
-            money = rm.CurrentMoney;          // <- RestaurantManagerø° getter « ø‰
-            // reputationCustomer / reputationYoukai ¥¬ ReputationState ±∏¡∂ø° ∏¬√Á √§øÏ±‚
-            // reputationCustomer = rm.ReputationState.CustomerRepLevel;
-            // reputationYoukai = rm.ReputationState.YoukaiRepLevel;
+            money = rm.CurrentMoney;
         }
 
-        // Ω√∞£
+        // ÌèâÌåê
+        var reputationState = FindObjectOfType<ReputationState>();
+
+        if (reputationState != null)
+        {
+            reputationCustomer = reputationState.CustomerReputation;
+            reputationYoukai = reputationState.YoukaiReputation;
+        }
+
+        // ÏãúÍ∞Ñ
         var gt = FindObjectOfType<GameTime>();
+
         if (gt != null)
         {
-            hour = gt.Hour;                  // <- GameTimeø° getter « ø‰
+            hour = gt.Hour;
             minute = gt.Minute;
         }
 
-        // ¿Œ∫•≈‰∏Æ(µ•¿Ã≈Õ ¿˙¿Âº“ « ø‰)
+        // Ïù∏Î≤§ÌÜ†Î¶¨
         var inv = InventoryManager.instance;
+
         if (inv != null)
         {
-            itemInventory = new Dictionary<string, int>(inv.GetAllItemsAsDict()); // <- ¿Ã «‘ºˆ « ø‰
+            itemInventory = new Dictionary<string, int>(
+                inv.GetAllItemsAsDict()
+            );
         }
+
     }
 
-    private void ApplyToScene(GameData data)
+    private void ApplyRuntimeToRestaurantScene()
     {
-        // µ∑ π›øµ
         var rm = FindObjectOfType<RestaurantManager>();
+
         if (rm != null)
         {
-            rm.SetMoney(data.money);         // <- RestaurantManagerø° SetMoney « ø‰
-            // rm.ReputationState.SetRepLevels(...)
+            rm.SetMoney(money);
         }
 
-        // Ω√∞£ π›øµ
         var gt = FindObjectOfType<GameTime>();
+
         if (gt != null)
         {
-            gt.SetTime(data.hour, data.minute);  // <- GameTimeø° SetTime « ø‰
+            gt.SetTime(hour, minute);
         }
 
-        // ¿Œ∫•≈‰∏Æ UI ¿Á±∏º∫
+        var reputationState = FindObjectOfType<ReputationState>();
+
+        if (reputationState != null)
+        {
+            reputationState.SetReputation(
+                reputationCustomer,
+                reputationYoukai
+            );
+        }
+
         var inv = InventoryManager.instance;
+
         if (inv != null)
         {
-            inv.LoadFromDict(data.itemInventory);
+            inv.LoadFromDict(itemInventory);
         }
+
+        if (CustomerCodexManager.Instance != null)
+        {
+            CustomerCodexManager.Instance.LoadFrom(
+                customerCodex
+            );
+        }
+
+        if (ItemCodexManager.Instance != null)
+        {
+            ItemCodexManager.Instance.LoadFrom(
+                itemCodex
+            );
+        }
+        if (RecipeCodexManager.Instance != null)
+        {
+            RecipeCodexManager.Instance.LoadFrom(
+                recipeCodex
+            );
+        }
+    }
+    private void ApplyRuntimeToMapScene()
+    {
+        var mm = FindObjectOfType<MapManager>();
+
+        if (mm != null)
+        {
+            mm.SetState(money, fatigue);
+        }
+
+        var gt = FindObjectOfType<GameTime>();
+
+        if (gt != null)
+        {
+            gt.SetTime(hour, minute);
+        }
+
+        // Map Ïù∏Î≤§ÌÜ†Î¶¨ Íµ¨ÌòÑ ÌõÑ Ï∂îÍ∞Ä
     }
 
     public void OnMainButtonClicked()
     {
         SceneManager.LoadScene("Title");
+    }
+
+    public void SetTime(int hour, int minute)
+    {
+        this.hour = hour;
+        this.minute = minute;
+    }
+
+    public void AddFatigue(int value)
+    {
+        fatigue = Mathf.Clamp(fatigue + value, 0, 36);
+    }
+
+    public void RestoreFatigue(int value)
+    {
+        fatigue = Mathf.Max(0, fatigue - value);
+    }
+
+    public void AddDay(int value)
+    {
+        if (value <= 0)
+            return;
+
+        System.DateTime currentDate = new System.DateTime(year, month, day);
+
+        currentDate = currentDate.AddDays(value);
+
+        year = currentDate.Year;
+        month = currentDate.Month;
+        day = currentDate.Day; //ÎÇ†Ïßú Î≥ÄÍ≤Ω Î∞©Ïãù ÏàòÏ†ï ÏòàÏ†ï(ÌòÑÏû¨Îäî ÏûÑÏãú)
     }
 }

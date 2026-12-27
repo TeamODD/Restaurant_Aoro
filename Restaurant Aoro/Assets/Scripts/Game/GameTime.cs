@@ -14,6 +14,9 @@ public class GameTime : MonoBehaviour
     private int minute = 0;
 
     private float timer = 0f;
+    private bool isTired = false;
+    private bool isTimerPaused = false;
+    private int sleepTimer = 0;
 
     [SerializeField] private Transform lightParent;
     [SerializeField] private Light2D dayLight;
@@ -31,7 +34,9 @@ public class GameTime : MonoBehaviour
 
     void Update()
     {
-        // ��� �ð� ����
+        if (isTimerPaused)
+            return;
+
         timer += Time.deltaTime;
 
         if (timer >= secondsPerGameMinute)
@@ -43,6 +48,25 @@ public class GameTime : MonoBehaviour
             {
                 minute = 0;
                 hour++;
+
+                if (!isTired)
+                {
+                    sleepTimer++;
+
+                    if (sleepTimer >= 12)
+                        isTired = true;
+                }
+                else
+                {
+                    GameManager.Instance.AddFatigue(1); // 후에 기절 시스템 추가
+
+                    if (GameManager.Instance.Fatigue >= 36)
+                    {
+                        Faint();
+                        return;
+                    }
+                }
+
             }
 
             if (hour >= 24)
@@ -51,9 +75,17 @@ public class GameTime : MonoBehaviour
             }
 
             UpdateClockUI();
+            SyncTimeToGameManager();
         }
-        
+
         UpdateLight((hour * 60 + minute) / (24f * 60f));
+    }
+    private void SyncTimeToGameManager()
+    {
+        if (GameManager.Instance == null)
+            return;
+
+        GameManager.Instance.SetTime(hour, minute);
     }
 
     void UpdateClockUI()
@@ -67,5 +99,45 @@ public class GameTime : MonoBehaviour
         nightLight.color = nightLightGradient.Evaluate(ratio);
 
         lightParent.rotation = Quaternion.Euler(0, 0, 360.0f * ratio);
+    }
+
+    public void StopTimer()
+    {
+        isTimerPaused = true;
+    }
+
+    public void StartTimer()
+    {
+        isTimerPaused = false;
+    }
+
+    public void Sleep(int value)
+    {
+        if (value <= 0)
+            return;
+
+        int totalHours = hour + value;
+        int daysPassed = totalHours / 24;
+
+        hour = totalHours % 24;
+
+        if (daysPassed > 0)
+            GameManager.Instance.AddDay(daysPassed);
+
+        sleepTimer = 0;
+        isTired = false;
+
+        UpdateClockUI();
+        SyncTimeToGameManager();
+
+        float ratio = (hour * 60 + minute) / (24f * 60f);
+        UpdateLight(ratio);
+    }
+
+    private void Faint()
+    {
+        Sleep(24);
+        //후에 연출 추가
+        GameManager.Instance.RestoreFatigue(16);
     }
 }
