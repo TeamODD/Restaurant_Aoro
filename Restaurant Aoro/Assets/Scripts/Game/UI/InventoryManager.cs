@@ -3,6 +3,7 @@ using Game.UI;
 using Game.UI.InventoryState;
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections.Generic;
 
 public class InventoryManager : MonoBehaviour
 {
@@ -63,6 +64,12 @@ public class InventoryManager : MonoBehaviour
 
     public void AddItem(Item item)
     {
+        if (item == null) return;
+        string key = item.ItemID;
+        if (itemCounts.ContainsKey(key)) itemCounts[key]++;
+        else itemCounts[key] = 1;
+        ItemCodexManager.Instance.Unlock(item.ItemID);
+
         uiController.AddItemToInventory(item);
     }
 
