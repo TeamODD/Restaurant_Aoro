@@ -14806,7 +14806,7 @@ MonoBehaviour:
   - {fileID: 601170281}
   - {fileID: 2055009650}
   - {fileID: 601170281}
-  _duration: 0.5
+  _duration: 0.25
   disable: {fileID: 243370162}
   cookingBar: {fileID: 1044309064}
   cookingIndicator: {fileID: 1238135532}
@@ -15904,7 +15904,7 @@ MonoBehaviour:
   - {fileID: 601170281}
   - {fileID: 935558102}
   - {fileID: 601170281}
-  _duration: 0.5
+  _duration: 0.25
   disable: {fileID: 243370162}
   cookingBar: {fileID: 808929135}
   cookingIndicator: {fileID: 1311353029}
@@ -34726,7 +34726,7 @@ MonoBehaviour:
   - {fileID: 601170281}
   - {fileID: 899360553}
   - {fileID: 601170281}
-  _duration: 0.5
+  _duration: 0.25
   disable: {fileID: 243370162}
   cookingBar: {fileID: 2138826775}
   cookingIndicator: {fileID: 1143019626}

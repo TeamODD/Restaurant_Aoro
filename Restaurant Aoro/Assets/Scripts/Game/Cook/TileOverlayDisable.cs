@@ -1,12 +1,15 @@
 using System.Collections;
+using Game.UI;
 using UnityEngine;
 
 namespace Game.Cook
 {
     public class TileOverlayDisable: DisableOtherObjects
     {
-        private void OnMouseDown()
+        public override void OnMouseDown()
         {
+            if (UIInputBlocker.IsPointerOverBlockingUI()) return;
+
             base.OnMouseDown();
             CookManager.instance.ResetTileSortOrder();
             StartCoroutine(Disable());

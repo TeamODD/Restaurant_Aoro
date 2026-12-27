@@ -38,7 +38,7 @@ public class CustomerClick : MonoBehaviour
     [SerializeField] private float viewportX = 0.4f;
     [SerializeField] private float viewportY = 0.5f;
 
-    [Header("Exclamation (����ǥ)")]
+    [Header("Exclamation (느낌표)")]
     [SerializeField] private GameObject exclamation;
     [SerializeField] private float exclamationDelayMin = 1f;
     [SerializeField] private float exclamationDelayMax = 3f;
@@ -183,7 +183,7 @@ public class CustomerClick : MonoBehaviour
         if (Time.unscaledTime - lastClickTime < clickDebounce) return;
         lastClickTime = Time.unscaledTime;
 
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+        if (UIInputBlocker.IsPointerOverBlockingUI())
             return;
 
         if (s_locked != null && s_locked != this) return;
@@ -216,7 +216,7 @@ public class CustomerClick : MonoBehaviour
             return;
         }
 
-        if (invController != null && invController.IsAnimating)
+        if (invController != null && invController.IsTransitioning)
         {
             if (!pendingZoomIn) pendingRoutine = StartCoroutine(WaitAndZoomIn(cm, anchor));
             return;
@@ -258,7 +258,7 @@ public class CustomerClick : MonoBehaviour
     {
         pendingZoomIn = true;
 
-        while (invController != null && invController.IsAnimating)
+        while (invController != null && invController.IsTransitioning)
             yield return null;
 
         if (s_locked != null && s_locked != this) { pendingZoomIn = false; yield break; }
@@ -411,9 +411,9 @@ public class CustomerClick : MonoBehaviour
 
         if (invController != null && invController.IsInventoryOpen)
         {
-            invController.MovePanelToCenter(centerOffset, half);
+            invController.CloseInventory(half);
 
-            while (invController != null && invController.IsAnimating)
+            while (invController != null && invController.IsTransitioning)
                 yield return null;
         }
 
@@ -434,7 +434,7 @@ public class CustomerClick : MonoBehaviour
             viewportY
         );
 
-        while (invController != null && invController.IsAnimating)
+        while (invController != null && invController.IsTransitioning)
             yield return null;
 
         LockToThis();

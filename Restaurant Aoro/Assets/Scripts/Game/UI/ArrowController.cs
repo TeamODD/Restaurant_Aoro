@@ -38,7 +38,7 @@ public class ArrowController : MonoBehaviour
     public GameObject[] Arrow;
     public Transform cameraTransform;
     public InventoryController inventoryController;
-    public InventoryManager inventoryManager; //�Ŀ� ���� ����
+    public InventoryManager inventoryManager; //후에 변경 예정
     public Transform cookSceneTransform;
     public Transform connectionSceneTransform;
     public Transform customerScene2Transform;
@@ -61,10 +61,20 @@ public class ArrowController : MonoBehaviour
     private void Start()
     {
         var rightArrowCG = Arrow[(int)ArrowDirection.Right].GetComponent<CanvasGroup>();
-        if (rightArrowCG != null) rightArrowCG.alpha = 0f;
+        if (rightArrowCG != null)
+        {
+            rightArrowCG.alpha = 0f;
+            rightArrowCG.blocksRaycasts = false;
+            rightArrowCG.interactable = false;
+        }
 
         var upArrowCG = Arrow[(int)ArrowDirection.Up].GetComponent<CanvasGroup>();
-        if (upArrowCG != null) upArrowCG.alpha = 0f;
+        if (upArrowCG != null)
+        {
+            upArrowCG.alpha = 0f;
+            upArrowCG.blocksRaycasts = false;
+            upArrowCG.interactable = false;
+        }
 
         UpdateCounterVisibility();
     }
@@ -93,7 +103,7 @@ public class ArrowController : MonoBehaviour
     }
     public void MoveLeft()
     {
-        if (hor.currentStep < hor.maxStep && !inventoryController.IsAnimating)
+        if (hor.currentStep < hor.maxStep && (inventoryController == null || inventoryController.CanMoveCamera))
         {
             hor.currentStep++;
             CustomerSeat();
@@ -103,7 +113,7 @@ public class ArrowController : MonoBehaviour
 
     public void MoveRight()
     {
-        if (hor.currentStep > hor.minStep && !inventoryController.IsAnimating)
+        if (hor.currentStep > hor.minStep && (inventoryController == null || inventoryController.CanMoveCamera))
         {
             hor.currentStep--;
             CustomerSeat();
@@ -113,7 +123,7 @@ public class ArrowController : MonoBehaviour
 
     public void MoveDown()
     {
-        if (ver.currentStep < ver.maxStep && !inventoryController.IsAnimating)
+        if (ver.currentStep < ver.maxStep && (inventoryController == null || inventoryController.CanMoveCamera))
         {
             ver.currentStep++;
             CustomerSeat();
@@ -123,7 +133,7 @@ public class ArrowController : MonoBehaviour
 
     public void MoveUp()
     {
-        if (ver.currentStep > ver.minStep && !inventoryController.IsAnimating)
+        if (ver.currentStep > ver.minStep && (inventoryController == null || inventoryController.CanMoveCamera))
         {
             ver.currentStep--;
             CustomerSeat();
@@ -150,7 +160,7 @@ public class ArrowController : MonoBehaviour
                 connectionSceneTransform.position.y, cameraTransform.position.z);
         }
 
-        // ���� ��ġ ����
+        // 시작 위치 설정
         Vector3 startCamPos = cameraTransform.position;
         Vector3 endCamPos = new Vector3(hor.currentStep != hor.lastStep ? targetX : cameraTransform.position.x,
             ver.currentStep != ver.lastStep ? targetY : cameraTransform.position.y, startCamPos.z);
@@ -167,7 +177,7 @@ public class ArrowController : MonoBehaviour
             yield return null;
         }
 
-        // ���� ��ġ ����
+        // 최종 위치 보정
         cameraTransform.position = endCamPos;
 
         if (hor.currentStep == hor.maxStep)
@@ -251,8 +261,8 @@ public class ArrowController : MonoBehaviour
         CanvasGroup cg = arrowObj.GetComponent<CanvasGroup>();
         if (cg == null) yield break;
 
-        cg.interactable = false;
         cg.blocksRaycasts = false;
+        cg.interactable = false;
 
         float startAlpha = cg.alpha;
         float time = 0f;
@@ -272,8 +282,8 @@ public class ArrowController : MonoBehaviour
         CanvasGroup cg = arrowObj.GetComponent<CanvasGroup>();
         if (cg == null) yield break;
 
-        cg.interactable = true;
         cg.blocksRaycasts = true;
+        cg.interactable = true;
 
         float startAlpha = cg.alpha;
         float t = 0f;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Game.UI;
 using UnityEngine;
 
 public class DisableOtherObjects : MonoBehaviour
@@ -15,8 +16,10 @@ public class DisableOtherObjects : MonoBehaviour
         }
     }
 
-    public void OnMouseDown()
+    public virtual void OnMouseDown()
     {
+        if (UIInputBlocker.IsPointerOverBlockingUI()) return;
+
         DisableOthers("");
     }
 }

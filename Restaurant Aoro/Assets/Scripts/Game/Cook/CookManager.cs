@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Game.Cook.States;
 using Game.UI;
 using Unity.VisualScripting;
 using UnityEngine;
@@ -16,7 +17,7 @@ namespace Game.Cook
         NonHeat,
     }
 
-    public class CookManager : MonoBehaviour
+    public class CookManager : MonoBehaviour, ICookFlowHost
     {
         public static CookManager instance;
 
@@ -33,13 +34,34 @@ namespace Game.Cook
         [SerializeField] private CookTile[] cookTiles;
         [SerializeField] private SlidingController cookBtn;
         [SerializeField] private GameObject tileOverlay;
-        private bool isWorking;
+        private CookFlowStateMachine stateMachine;
         public float cookingTime = 60f;
         [SerializeField] private GradePolicy gradePolicy;
 
         private RecipeCodexEntry selectedRecipe;
 
         public bool IsRecipeMode => selectedRecipe != null;
+
+        public ICookFlowState CurrentState => EnsureStateMachine().CurrentState;
+        public CookFlowStateType StateType => CurrentState.StateType;
+
+        public event Action<ICookFlowState, ICookFlowState> OnStateChanged
+        {
+            add => EnsureStateMachine().OnStateChanged += value;
+            remove => EnsureStateMachine().OnStateChanged -= value;
+        }
+
+        private void Awake()
+        {
+            EnsureStateMachine();
+        }
+
+        private CookFlowStateMachine EnsureStateMachine()
+        {
+            if (stateMachine == null)
+                stateMachine = new CookFlowStateMachine(this);
+            return stateMachine;
+        }
 
         private void OnEnable()
         {
@@ -50,9 +72,11 @@ namespace Game.Cook
 
         public bool PrepareBackground(CookMenuBtn obj)
         {
-            if (isWorking) return false;
+            return EnsureStateMachine().TryPrepare(obj);
+        }
 
-            isWorking = true;
+        public void ExecutePrepare(CookMenuBtn obj)
+        {
             menuBtnOnHold = obj;
 
             foreach (var btn in cookMenuBtns)
@@ -70,16 +94,15 @@ namespace Game.Cook
             }
 
             arrowController.MoveArrowsOutOfScreen();
-            if (!inventoryManager.isCentered)
-            {
-                inventoryManager.OnClickToggleInventoryPosition();
-                inventoryManager.ChangeToIngredientInventory();
-            }
-
-            return true;
+            inventoryManager.OpenForCooking();
         }
 
         public void EnterCook()
+        {
+            EnsureStateMachine().EnterCook();
+        }
+
+        public void ExecuteEnterCook()
         {
             var slide = cooks.GetComponent<ISlideIn>();
 
@@ -94,8 +117,8 @@ namespace Game.Cook
                     //     cookTypeBtn.gameObject.SetActive(true);
                     //     cookTypeBtn.FadeIn(true, () => );
                     // }
+                    EnsureStateMachine().CompleteEnter();
                 });
-                isWorking = false;
                 inventoryManager.EnableDrag();
             });
 
@@ -135,6 +158,11 @@ namespace Game.Cook
 
         public void Cook()
         {
+            EnsureStateMachine().Cook();
+        }
+
+        public void ExecuteCook()
+        {
             // if (cookType == CookType.None) return;
 
             Debug.Log("[CookManager] Cook Started!");
@@ -146,9 +174,8 @@ namespace Game.Cook
             if (result)
             {
                 Debug.Log($"[CookManager] Will output {result.ItemName}");
-                //add codex
-                RecipeCodexManager.Instance.RegisterRecipe(ingredients, result);
-                ExitCook(result);
+                RecipeCodexManager.Instance?.RegisterRecipe(ingredients, result);
+                EnsureStateMachine().ExitCook(result);
                 return;
             }
 
@@ -165,17 +192,12 @@ namespace Game.Cook
 
         public void ExitCookBtn()
         {
-            if (isWorking) return;
-            ExitCook(null);
+            EnsureStateMachine().ExitCook(null);
         }
 
-        private void ExitCook(Item cookItem)
+        public void ExecuteExitCook(Item cookItem)
         {
-            if (isWorking) return;
-
             inventoryManager.DisableDrag();
-
-            isWorking = true;
 
             Debug.Log("A");
             cookBtn.SlideOut(false, () =>
@@ -186,9 +208,7 @@ namespace Game.Cook
                     Debug.Log("C");
                     cooks.SetActive(false);
 
-                    if (inventoryManager.isCentered)
-                        inventoryManager.OnClickToggleInventoryPosition();
-                    inventoryManager.ChangeToInventory();
+                    inventoryManager.CloseInventory(() => inventoryManager.ChangeToInventory());
 
                     if (cookItem)
                     {
@@ -234,7 +254,7 @@ namespace Game.Cook
                     backBtn.SlideOut(true, () =>
                     {
                         Debug.Log("E");
-                        isWorking = false;
+                        EnsureStateMachine().CompleteExit();
                     });
                 });
 
@@ -256,7 +276,7 @@ namespace Game.Cook
         }
         public void SelectRecipeCookSlot(CookMenuBtn slot)
         {
-            if (!IsRecipeMode || slot == null || isWorking)
+            if (!IsRecipeMode || slot == null || StateType != CookFlowStateType.Idle)
                 return;
 
             if (!slot.IsAvailable)
